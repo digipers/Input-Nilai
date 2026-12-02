@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Edit Nilai - MAS Ash Shidiqi</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    body { background: #f4f6f9; font-family: 'Segoe UI', sans-serif; }
+    .header-app { background: #1a237e; color: #fff; padding: 20px; border-radius: 0 0 20px 20px; margin-bottom: 18px; text-align: center; }
+    .card { border: 0; border-radius: 12px; }
+    .table th { background: #1a237e !important; color: #fff !important; text-align: center; }
+    .table td { text-align: center; vertical-align: middle; }
+    .nama-siswa { text-align: left !important; font-weight: 600; }
+    .muted-note { font-size: .88rem; color: #667085; }
+    .table input.form-control { min-width: 82px; padding: .35rem .45rem; }
+    
+    /* Tampilan Khusus HP */
+    @media (max-width: 768px) {
+      .table input.form-control { min-width: 35px !important; width: 45px !important; padding: 0.2rem !important; font-size: 0.8rem !important; }
+      #bodyEdit td, #bodyEdit th { padding: 0.3rem 0.1rem !important; font-size: 0.8rem; }
+      #bodyEdit .nama-siswa { font-size: 0.75rem !important; line-height: 1.1; }
+    }
+  </style>
+</head>
+<body>
+  <div class="header-app">
+    <h3 class="mb-0">Input Nilai Guru</h3>
+    <p class="mb-0">MAS Ash Shidiqi</p>
+  </div>
+
+  <main class="container mb-5">
+    <div class="card shadow-sm mb-3">
+      <div class="card-body">
+        <div class="row g-3 align-items-end">
+          <div class="col-md-3">
+            <label class="form-label required">Tahun Ajaran</label>
+            <select id="editTahun" class="form-select">
+              <option value="2026/2027">2026/2027</option>
+            </select>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label required">Semester</label>
+            <select id="editSemester" class="form-select"><option>Ganjil</option><option>Genap</option></select>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label required">Kelas</label>
+            <select id="editKelas" class="form-select"><option value="X">Kelas X</option><option value="XI">Kelas XI</option><option value="XII">Kelas XII</option></select>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label required">Mata Pelajaran</label>
+            <select id="editMapel" class="form-select" onchange="tampilkanNilaiEdit()"><option value="">Pilih mapel</option></select>
+          </div>
+          <div class="col-12 mt-3">
+            <button class="btn btn-primary" onclick="muatPilihanEdit()">Tampilkan Siswa</button>
+            <button class="btn btn-success float-end" id="btnSimpanEdit" onclick="simpanNilaiEdit()" disabled>💾 Simpan Perubahan</button>
+          </div>
+          <div class="col-12"><div id="editStatus" class="fw-semibold mt-2" aria-live="polite"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card shadow-sm">
+      <div class="card-body">
+        <div class="table-responsive">
+          <table class="table table-bordered table-striped align-middle">
+            <thead><tr><th style="width:5%">No</th><th>Nama Siswa</th><th style="width:15%">PAS</th><th style="width:15%">PTS</th><th style="width:15%">NA</th></tr></thead>
+            <tbody id="bodyEdit"><tr><td colspan="5" class="text-center text-muted">Pilih kelas dan mapel, lalu klik Tampilkan Siswa.</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    // GANTI URL DI BAWAH INI DENGAN URL DEPLOY WEB APP APPS SCRIPT ANDA
+    const API_URL = 'https://script.google.com/macros/s/AKfycbwX-BJ7FcDsQv8sVs5wOeTCcz-oGF9p7aufOGG7nBwdXQyG6FuebK4PjUE6FHDpaoqYNA/exec'; 
+    
+    let editData = null;
+    const $id = id => document.getElementById(id);
+    const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+    async function muatPilihanEdit() {
+      const k = $id('editKelas').value, t = $id('editTahun').value, s = $id('editSemester').value;
+      $id('editStatus').textContent = 'Memuat data...';
+      $id('btnSimpanEdit').disabled = true;
+      
+      try {
+        const formData = new URLSearchParams();
+        formData.append('action', 'getDataEditNilai');
+        formData.append('kelas', k);
+        formData.append('tahun', t);
+        formData.append('semester', s);
+
+        const response = await fetch(API_URL, { method: 'POST', body: formData });
+        const r = await response.json();
+
+        if(!r.success) {
+          $id('editStatus').textContent = r.message;
+          $id('bodyEdit').innerHTML = '<tr><td colspan="5" class="text-danger">'+esc(r.message)+'</td></tr>';
+          return;
+        }
+        
+        editData = r;
+        const selected = $id('editMapel').value;
+        $id('editMapel').innerHTML = '<option value="">Pilih mapel</option>' + r.mapel.map(m=>`<option value="${esc(m)}">${esc(m)}</option>`).join('');
+        if(selected && r.mapel.includes(selected)) $id('editMapel').value = selected;
+        
+        $id('bodyEdit').innerHTML = '<tr><td colspan="5" class="text-center text-muted">Pilih mata pelajaran untuk menampilkan nilai.</td></tr>';
+        $id('editStatus').textContent = `Berhasil memuat ${r.data.length} siswa dan ${r.mapel.length} mapel.`;
+        if($id('editMapel').value) tampilkanNilaiEdit();
+        
+      } catch (error) {
+        $id('editStatus').textContent = 'Gagal terhubung ke server: ' + error.message;
+      }
+    }
+
+    function hitungAkhirEditRow(row) {
+      const pas = row.querySelector('[data-komponen="PAS"]').value;
+      const pts = row.querySelector('[data-komponen="PTS"]').value;
+      const vals = [pas, pts].filter(v => v !== '' && Number.isFinite(Number(v))).map(Number);
+      row.querySelector('[data-akhir]').textContent = vals.length ? Math.round(vals.reduce((a,b) => a+b, 0)/vals.length) : '-';
+    }
+
+    function tampilkanNilaiEdit() {
+      if(!editData) return;
+      const mapel = $id('editMapel').value;
+      if(!mapel) {
+        $id('bodyEdit').innerHTML = '<tr><td colspan="5" class="text-center text-muted">Pilih mata pelajaran.</td></tr>';
+        $id('btnSimpanEdit').disabled = true;
+        return;
+      }
+      
+      const b = $id('bodyEdit');
+      b.innerHTML = editData.data.map((s,i) => {
+        const c = (s.nilaiKomponen||{})[mapel] || {PAS:null, PTS:null};
+        const akhir = [c.PAS, c.PTS].filter(v => v !== null && v !== undefined && v !== '');
+        const av = akhir.length ? Math.round(akhir.reduce((a,v) => a+Number(v), 0)/akhir.length) : '-';
+        return `<tr data-index="${i}">
+          <td>${i+1}</td><td class="nama-siswa">${esc(s.nama)}</td>
+          <td><input data-komponen="PAS" type="number" min="0" max="100" step="1" class="form-control text-center" value="${c.PAS??''}" oninput="hitungAkhirEditRow(this.closest('tr'))"></td>
+          <td><input data-komponen="PTS" type="number" min="0" max="100" step="1" class="form-control text-center" value="${c.PTS??''}" oninput="hitungAkhirEditRow(this.closest('tr'))"></td>
+          <td class="fw-bold" data-akhir>${av}</td></tr>`;
+      }).join('');
+      
+      $id('btnSimpanEdit').disabled = !editData.data.length;
+    }
+
+    async function simpanNilaiEdit() {
+      if(!editData || !$id('editMapel').value) {
+        $id('editStatus').textContent = 'Pilih mata pelajaran terlebih dahulu.';
+        return;
+      }
+      
+      const rows = Array.from($id('bodyEdit').querySelectorAll('tr[data-index]')).map(row => {
+        const siswa = editData.data[Number(row.dataset.index)];
+        return {
+          nama: siswa.nama,
+          noTes: siswa.noTes,
+          PAS: row.querySelector('[data-komponen="PAS"]').value,
+          PTS: row.querySelector('[data-komponen="PTS"]').value
+        };
+      });
+      
+      if(!rows.length) {
+        $id('editStatus').textContent = 'Tidak ada baris siswa untuk disimpan.';
+        return;
+      }
+      
+      const payload = {
+        tahun: $id('editTahun').value,
+        semester: $id('editSemester').value,
+        kelas: $id('editKelas').value,
+        mapel: $id('editMapel').value,
+        rows: rows
+      };
+      
+      $id('btnSimpanEdit').disabled = true;
+      $id('editStatus').textContent = 'Menyimpan nilai...';
+      
+      try {
+        const formData = new URLSearchParams();
+        formData.append('action', 'simpanLegerEdit');
+        formData.append('payload', JSON.stringify(payload));
+
+        const response = await fetch(API_URL, { method: 'POST', body: formData });
+        const r = await response.json();
+        
+        $id('editStatus').textContent = r.message;
+        if(r.success) {
+          muatPilihanEdit(); // Muat ulang data setelah sukses
+        } else {
+          $id('btnSimpanEdit').disabled = false;
+        }
+      } catch (error) {
+        $id('editStatus').textContent = 'Gagal menyimpan: ' + error.message;
+        $id('btnSimpanEdit').disabled = false;
+      }
+    }
+  </script>
+</body>
+</html>
