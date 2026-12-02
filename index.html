@@ -62,7 +62,7 @@
               <select id="editMapel" class="form-select" onchange="tampilkanNilaiEdit()"><option value="">Pilih mapel</option></select>
             </div>
             <div class="col-12 mt-3 d-flex justify-content-between">
-              <button class="btn btn-primary" onclick="muatPilihanEdit()">Tarik Data Dulu</button>
+              <button class="btn btn-primary" onclick="muatPilihanEdit()">Tampilkan Siswa</button>
               <button class="btn btn-success" id="btnSimpanEdit" onclick="simpanNilaiEdit()" disabled>💾 Simpan Perubahan</button>
             </div>
             <div class="col-12"><div id="editStatus" class="fw-semibold mt-2" aria-live="polite"></div></div>
@@ -84,54 +84,85 @@
 
     <!-- ==================== MENU 2: UNDUH WALAS ==================== -->
     <section id="page-walas" style="display:none">
-      <div class="card shadow-sm mb-3">
-        <div class="card-body">
-          <div class="row g-3 align-items-end">
+      
+      <!-- FORM PASSWORD (Dengan Pilihan Kelas) -->
+      <div class="card shadow-sm mb-3" id="walasAuthBox">
+        <div class="card-body text-center">
+          <h5 class="mb-3">🔒 Akses Terbatas</h5>
+          <p class="muted-note">Pilih kelas dan masukkan password untuk melihat Leger Wali Kelas.</p>
+          
+          <div class="row justify-content-center g-2">
             <div class="col-md-3">
-              <label class="form-label">Tahun Ajaran</label>
-              <select id="walasTahun" class="form-select">
-                <option value="2026/2027">2026/2027</option>
+              <select id="walasKelasAuth" class="form-select">
+                <option value="X">Kelas X</option>
+                <option value="XI">Kelas XI</option>
+                <option value="XII">Kelas XII</option>
               </select>
             </div>
-            <div class="col-md-3">
-              <label class="form-label">Semester</label>
-              <select id="walasSemester" class="form-select"><option>Ganjil</option><option>Genap</option></select>
+            <div class="col-md-4">
+              <input type="password" id="walasPassword" class="form-control text-center" placeholder="Masukkan Password" onkeypress="if(event.key==='Enter') cekPasswordWalas()">
             </div>
-            <div class="col-md-3">
-              <label class="form-label">Kelas</label>
-              <select id="walasKelas" class="form-select"><option value="X">Kelas X</option><option value="XI">Kelas XI</option><option value="XII">Kelas XII</option></select>
+            <div class="col-md-2">
+              <button class="btn btn-primary w-100" onclick="cekPasswordWalas()">Masuk</button>
             </div>
-            <div class="col-md-3">
-              <button class="btn btn-primary w-100" onclick="muatDataWalas()">Muat Data</button>
+          </div>
+          
+          <div id="walasAuthError" class="text-danger mt-2 fw-bold"></div>
+        </div>
+      </div>
+
+      <!-- KONTEN WALAS (Sembunyikan dengan display:none) -->
+      <div id="walasContent" style="display:none">
+        <div class="card shadow-sm mb-3">
+          <div class="card-body">
+            <div class="row g-3 align-items-end">
+              <div class="col-md-4">
+                <label class="form-label">Tahun Ajaran</label>
+                <select id="walasTahun" class="form-select"><option value="2026/2027">2026/2027</option></select>
+              </div>
+              <div class="col-md-4">
+                <label class="form-label">Semester</label>
+                <select id="walasSemester" class="form-select"><option>Ganjil</option><option>Genap</option></select>
+              </div>
+              <div class="col-md-4">
+                <button class="btn btn-primary w-100" onclick="muatDataWalas()">Muat Data</button>
+              </div>
             </div>
           </div>
         </div>
-      </div>
-      
-      <div class="card shadow-sm">
-        <div class="card-body">
-          <div class="d-flex justify-content-between align-items-center mb-3">
-            <h5 id="walasTitle">Data Leger</h5>
-            <button class="btn btn-success" onclick="unduhExcelWalas()">📥 Unduh Excel</button>
-          </div>
-          <div class="table-responsive">
-            <table class="table table-bordered" id="tabelWalas">
-              <thead id="theadWalas"></thead>
-              <tbody id="bodyWalas"></tbody>
-            </table>
+        
+        <div class="card shadow-sm">
+          <div class="card-body">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+              <h5 id="walasTitle">Data Leger</h5>
+              <button class="btn btn-success" onclick="unduhExcelWalas()">📥 Unduh Excel</button>
+            </div>
+            <div class="table-responsive">
+              <table class="table table-bordered" id="tabelWalas">
+                <thead id="theadWalas"></thead>
+                <tbody id="bodyWalas"></tbody>
+              </table>
+            </div>
           </div>
         </div>
-      </div>
+      </div> <!-- Tutup walasContent -->
     </section>
   </main>
 
   <script>
     // =========================================================
-    // GANTI URL DI BAWAH INI DENGAN URL DEPLOY APPS SCRIPT ANDA
-     const API_URL = 'https://script.google.com/macros/s/AKfycbwX-BJ7FcDsQv8sVs5wOeTCcz-oGF9p7aufOGG7nBwdXQyG6FuebK4PjUE6FHDpaoqYNA/exec'; 
+    // URL API ANDA SUDAH DIMASUKKAN DI SINI
+    const API_URL = 'https://script.google.com/macros/s/AKfycbwX-BJ7FcDsQv8sVs5wOeTCcz-oGF9p7aufOGG7nBwdXQyG6FuebK4PjUE6FHDpaoqYNA/exec';
     // =========================================================
 
-    let editData = null, lastWalasData = null;
+    // PASSWORD MASING-MASING KELAS (Silakan ganti sesuka hati)
+    const passwords = {
+      'X': 'walas1',
+      'XI': 'walas2',
+      'XII': 'walas3'
+    };
+
+    let editData = null, lastWalasData = null, activeWalasKelas = '';
     const $id = id => document.getElementById(id);
     const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     const fmt = v => (v === null || v === undefined || v === '') ? '-' : v;
@@ -142,6 +173,14 @@
         $id('page-' + x).style.display = (x === tab) ? 'block' : 'none';
         $id('tab-' + x).classList.toggle('active', x === tab);
       });
+      
+      // Reset form password setiap kali masuk ke menu Walas
+      if (tab === 'walas') {
+        $id('walasAuthBox').style.display = 'block';
+        $id('walasContent').style.display = 'none';
+        $id('walasPassword').value = '';
+        $id('walasAuthError').textContent = '';
+      }
     }
 
     // ==================== LOGIKA EDIT NILAI ====================
@@ -264,15 +303,31 @@
     }
 
     // ==================== LOGIKA UNDUH WALAS ====================
+    function cekPasswordWalas() {
+      const kelasDipilih = $id('walasKelasAuth').value;
+      const inputPass = $id('walasPassword').value;
+      
+      if (inputPass === passwords[kelasDipilih]) {
+        activeWalasKelas = kelasDipilih; // Simpan kelas yang berhasil login
+        $id('walasAuthBox').style.display = 'none'; 
+        $id('walasContent').style.display = 'block'; 
+        $id('walasAuthError').textContent = '';
+        $id('walasTitle').textContent = `Leger Kelas ${activeWalasKelas}`;
+      } else {
+        $id('walasAuthError').textContent = `Password untuk Kelas ${kelasDipilih} salah!`;
+        $id('walasPassword').value = '';
+      }
+    }
+
     async function muatDataWalas() {
-      const k = $id('walasKelas').value, t = $id('walasTahun').value, s = $id('walasSemester').value;
-      $id('walasTitle').textContent = `Leger Kelas ${k} - ${t} Semester ${s}`;
+      const t = $id('walasTahun').value, s = $id('walasSemester').value;
+      $id('walasTitle').textContent = `Leger Kelas ${activeWalasKelas} - ${t} Semester ${s}`;
       $id('bodyWalas').innerHTML = '<tr><td colspan="100" class="text-center text-muted">Memuat data...</td></tr>';
       
       try {
         const formData = new URLSearchParams();
         formData.append('action', 'getDataWalas');
-        formData.append('kelas', k);
+        formData.append('kelas', activeWalasKelas);
         formData.append('tahun', t);
         formData.append('semester', s);
 
@@ -280,7 +335,7 @@
         const r = await response.json();
 
         if(r.success) {
-          lastWalasData = {data: r.data, mapel: r.mapel, kelas: k, tahun: t, semester: s};
+          lastWalasData = {data: r.data, mapel: r.mapel, kelas: activeWalasKelas, tahun: t, semester: s};
           renderTabelWalas(r.data, r.mapel);
         } else {
           $id('bodyWalas').innerHTML = `<tr><td colspan="100" class="text-danger text-center">${esc(r.message)}</td></tr>`;
@@ -308,11 +363,9 @@
     function unduhExcelWalas() {
       if(!lastWalasData) return alert('Muat data terlebih dahulu.');
       
-      // Buat salinan tabel untuk diekspor
       const table = $id('tabelWalas').cloneNode(true);
       const html = '<html><head><meta charset="UTF-8"></head><body><h3>LEGER WALI KELAS</h3><p>'+esc(lastWalasData.kelas)+' | '+esc(lastWalasData.tahun)+' | '+esc(lastWalasData.semester)+'</p>'+table.outerHTML+'</body></html>';
       
-      // Buat file Blob dan unduh
       const blob = new Blob(['\ufeff', html], {type: 'application/vnd.ms-excel'});
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
