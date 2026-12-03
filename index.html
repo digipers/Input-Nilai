@@ -18,6 +18,10 @@
     .muted-note { font-size: .88rem; color: #667085; }
     .table input.form-control { min-width: 82px; padding: .35rem .45rem; }
     
+    /* CSS KHUSUS EDIT NILAI: Input PAS/PTS dibikin readonly look */
+    .input-locked { background-color: #e9ecef !important; cursor: not-allowed; color: #000000; font-weight: bold; border: 1px solid #ced4da; }
+    .input-editable { background-color: #fff !important; border: 1px solid #0d6efd; font-weight: bold; color: #0d6efd; }
+
     /* Tampilan Khusus HP */
     @media (max-width: 768px) {
       .table input.form-control { min-width: 35px !important; width: 45px !important; padding: 0.2rem !important; font-size: 0.8rem !important; }
@@ -33,7 +37,7 @@
   </div>
 
   <div class="nav-custom shadow-sm">
-    <a class="nav-link active" id="tab-edit" onclick="switchTab('edit')">✏️ Edit Nilai PAS/PTS</a>
+    <a class="nav-link active" id="tab-edit" onclick="switchTab('edit')">✏️ Edit Nilai (UHA)</a>
     <a class="nav-link" id="tab-walas" onclick="switchTab('walas')">📥 Unduh Walas</a>
   </div>
 
@@ -74,8 +78,8 @@
         <div class="card-body">
           <div class="table-responsive">
             <table class="table table-bordered table-striped align-middle">
-              <thead><tr><th style="width:5%">No</th><th>Nama Siswa</th><th style="width:15%">PAS</th><th style="width:15%">PTS</th><th style="width:15%">NA</th></tr></thead>
-              <tbody id="bodyEdit"><tr><td colspan="5" class="text-center text-muted">Pilih kelas dan mapel, lalu klik Tampilkan Siswa.</td></tr></tbody>
+              <thead><tr><th style="width:5%">No</th><th>Nama Siswa</th><th style="width:12%">PAS</th><th style="width:12%">PTS</th><th style="width:12%">UHA</th><th style="width:15%">NA</th></tr></thead>
+              <tbody id="bodyEdit"><tr><td colspan="6" class="text-center text-muted">Pilih kelas dan mapel, lalu klik Tarik Data Server.</td></tr></tbody>
             </table>
           </div>
         </div>
@@ -151,7 +155,7 @@
 
   <script>
     // =========================================================
-    // URL API ANDA SUDAH DIMASUKKAN DI SINI
+    // URL API ANDA
     const API_URL = 'https://script.google.com/macros/s/AKfycbwX-BJ7FcDsQv8sVs5wOeTCcz-oGF9p7aufOGG7nBwdXQyG6FuebK4PjUE6FHDpaoqYNA/exec';
     // =========================================================
 
@@ -201,7 +205,7 @@
 
         if(!r.success) {
           $id('editStatus').textContent = r.message;
-          $id('bodyEdit').innerHTML = '<tr><td colspan="5" class="text-danger">'+esc(r.message)+'</td></tr>';
+          $id('bodyEdit').innerHTML = '<tr><td colspan="6" class="text-danger">'+esc(r.message)+'</td></tr>';
           return;
         }
         
@@ -210,7 +214,7 @@
         $id('editMapel').innerHTML = '<option value="">Pilih mapel</option>' + r.mapel.map(m=>`<option value="${esc(m)}">${esc(m)}</option>`).join('');
         if(selected && r.mapel.includes(selected)) $id('editMapel').value = selected;
         
-        $id('bodyEdit').innerHTML = '<tr><td colspan="5" class="text-center text-muted">Pilih mata pelajaran untuk menampilkan nilai.</td></tr>';
+        $id('bodyEdit').innerHTML = '<tr><td colspan="6" class="text-center text-muted">Pilih mata pelajaran untuk menampilkan nilai.</td></tr>';
         $id('editStatus').textContent = `Berhasil memuat ${r.data.length} siswa dan ${r.mapel.length} mapel.`;
         if($id('editMapel').value) tampilkanNilaiEdit();
         
@@ -220,30 +224,63 @@
     }
 
     function hitungAkhirEditRow(row) {
-      const pas = row.querySelector('[data-komponen="PAS"]').value;
-      const pts = row.querySelector('[data-komponen="PTS"]').value;
-      const vals = [pas, pts].filter(v => v !== '' && Number.isFinite(Number(v))).map(Number);
-      row.querySelector('[data-akhir]').textContent = vals.length ? Math.round(vals.reduce((a,b) => a+b, 0)/vals.length) : '-';
+      const pasVal = parseFloat(row.querySelector('[data-komponen="PAS"]').value);
+      const ptsVal = parseFloat(row.querySelector('[data-komponen="PTS"]').value);
+      const uhaVal = parseFloat(row.querySelector('[data-komponen="UHA"]').value);
+      
+      let nilaiAkhir = 0;
+      
+      if (!isNaN(pasVal) || !isNaN(ptsVal)) {
+        const p = isNaN(pasVal) ? 0 : pasVal;
+        const t = isNaN(ptsVal) ? 0 : ptsVal;
+        const pembagi = (isNaN(pasVal) ? 0 : 1) + (isNaN(ptsVal) ? 0 : 1);
+        const avgPasPts = (p + t) / pembagi;
+        nilaiAkhir += avgPasPts * 0.3;
+      }
+      
+      if (!isNaN(uhaVal)) {
+        nilaiAkhir += uhaVal * 0.7;
+      }
+      
+      row.querySelector('[data-akhir]').textContent = Math.round(nilaiAkhir);
     }
 
     function tampilkanNilaiEdit() {
       if(!editData) return;
       const mapel = $id('editMapel').value;
       if(!mapel) {
-        $id('bodyEdit').innerHTML = '<tr><td colspan="5" class="text-center text-muted">Pilih mata pelajaran.</td></tr>';
+        $id('bodyEdit').innerHTML = '<tr><td colspan="6" class="text-center text-muted">Pilih mata pelajaran.</td></tr>';
         $id('btnSimpanEdit').disabled = true;
         return;
       }
       
       const b = $id('bodyEdit');
       b.innerHTML = editData.data.map((s,i) => {
-        const c = (s.nilaiKomponen||{})[mapel] || {PAS:null, PTS:null};
-        const akhir = [c.PAS, c.PTS].filter(v => v !== null && v !== undefined && v !== '');
-        const av = akhir.length ? Math.round(akhir.reduce((a,v) => a+Number(v), 0)/akhir.length) : '-';
+        const c = (s.nilaiKomponen||{})[mapel] || {PAS:null, PTS:null, UHA:null};
+        
+        const pVal = parseFloat(c.PAS);
+        const tVal = parseFloat(c.PTS);
+        const uVal = parseFloat(c.UHA);
+
+        let nilaiAkhir = 0;
+        if (!isNaN(pVal) || !isNaN(tVal)) {
+          const p = isNaN(pVal) ? 0 : pVal;
+          const t = isNaN(tVal) ? 0 : tVal;
+          const pembagi = (isNaN(pVal) ? 0 : 1) + (isNaN(tVal) ? 0 : 1);
+          const avgPasPts = (p + t) / pembagi;
+          nilaiAkhir += avgPasPts * 0.3;
+        }
+        if (!isNaN(uVal)) nilaiAkhir += uVal * 0.7;
+        const av = Math.round(nilaiAkhir);
+
         return `<tr data-index="${i}">
           <td>${i+1}</td><td class="nama-siswa">${esc(s.nama)}</td>
-          <td><input data-komponen="PAS" type="number" min="0" max="100" step="1" class="form-control text-center" value="${c.PAS??''}" oninput="hitungAkhirEditRow(this.closest('tr'))"></td>
-          <td><input data-komponen="PTS" type="number" min="0" max="100" step="1" class="form-control text-center" value="${c.PTS??''}" oninput="hitungAkhirEditRow(this.closest('tr'))"></td>
+          
+          <td><input data-komponen="PAS" type="number" class="form-control text-center input-locked" value="${isNaN(pVal)?'':pVal}" readonly></td>
+          <td><input data-komponen="PTS" type="number" class="form-control text-center input-locked" value="${isNaN(tVal)?'':tVal}" readonly></td>
+          
+          <td><input data-komponen="UHA" type="number" min="0" max="100" step="1" class="form-control text-center input-editable" value="${isNaN(uVal)?'':uVal}" oninput="hitungAkhirEditRow(this.closest('tr'))"></td>
+          
           <td class="fw-bold" data-akhir>${av}</td></tr>`;
       }).join('');
       
@@ -262,7 +299,8 @@
           nama: siswa.nama,
           noTes: siswa.noTes,
           PAS: row.querySelector('[data-komponen="PAS"]').value,
-          PTS: row.querySelector('[data-komponen="PTS"]').value
+          PTS: row.querySelector('[data-komponen="PTS"]').value,
+          UHA: row.querySelector('[data-komponen="UHA"]').value
         };
       });
       
@@ -280,7 +318,7 @@
       };
       
       $id('btnSimpanEdit').disabled = true;
-      $id('editStatus').textContent = 'Menyimpan nilai...';
+      $id('editStatus').textContent = 'Menyimpan nilai UHA...';
       
       try {
         const formData = new URLSearchParams();
@@ -308,7 +346,7 @@
       const inputPass = $id('walasPassword').value;
       
       if (inputPass === passwords[kelasDipilih]) {
-        activeWalasKelas = kelasDipilih; // Simpan kelas yang berhasil login
+        activeWalasKelas = kelasDipilih;
         $id('walasAuthBox').style.display = 'none'; 
         $id('walasContent').style.display = 'block'; 
         $id('walasAuthError').textContent = '';
